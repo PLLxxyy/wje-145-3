@@ -6,6 +6,7 @@ import roomRoutes from './routes/rooms';
 import scriptRoutes from './routes/scripts';
 import bookingRoutes from './routes/bookings';
 import groupRoutes from './routes/groups';
+import gameRecordRoutes from './routes/gameRecords';
 import { authMiddleware } from './middleware/auth';
 
 const app = express();
@@ -21,6 +22,7 @@ app.use('/api/rooms', roomRoutes);
 app.use('/api/scripts', scriptRoutes);
 app.use('/api/bookings', authMiddleware, bookingRoutes);
 app.use('/api/groups', groupRoutes);
+app.use('/api/game-records', authMiddleware, gameRecordRoutes);
 
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', message: '剧本杀桌游店管理系统运行中' });

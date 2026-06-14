@@ -9,7 +9,23 @@ const db: SqliteDatabase = new Database(DB_PATH);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
+function migrateDatabase(): void {
+  const bookingCols = db.prepare("PRAGMA table_info(bookings)").all() as any[];
+  const statusCol = bookingCols.find(c => c.name === 'status');
+  if (statusCol && !statusCol.type.includes('completed')) {
+    db.pragma('writable_schema = 1');
+    db.exec(`
+      UPDATE sqlite_master SET sql = REPLACE(sql,
+        "CHECK(status IN ('confirmed','cancelled'))",
+        "CHECK(status IN ('confirmed','cancelled','completed'))"
+      ) WHERE type = 'table' AND name = 'bookings'
+    `);
+    db.pragma('writable_schema = 0');
+  }
+}
+
 export function initDatabase(): void {
+  migrateDatabase();
   db.exec(`
     CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -50,7 +66,7 @@ export function initDatabase(): void {
       script_id INTEGER,
       date TEXT NOT NULL,
       time_slot TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'confirmed' CHECK(status IN ('confirmed','cancelled')),
+      status TEXT NOT NULL DEFAULT 'confirmed' CHECK(status IN ('confirmed','cancelled','completed')),
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (user_id) REFERENCES users(id),
       FOREIGN KEY (room_id) REFERENCES rooms(id),
@@ -91,6 +107,37 @@ export function initDatabase(): void {
       FOREIGN KEY (group_id) REFERENCES group_invitations(id),
       FOREIGN KEY (user_id) REFERENCES users(id),
       UNIQUE(group_id, user_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS game_records (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      script_id INTEGER,
+      room_id INTEGER,
+      booking_id INTEGER,
+      group_id INTEGER,
+      actual_date TEXT NOT NULL,
+      actual_time_slot TEXT NOT NULL,
+      actual_duration INTEGER,
+      dm_nickname TEXT DEFAULT '',
+      notes TEXT DEFAULT '',
+      created_by INTEGER NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (script_id) REFERENCES scripts(id),
+      FOREIGN KEY (room_id) REFERENCES rooms(id),
+      FOREIGN KEY (booking_id) REFERENCES bookings(id),
+      FOREIGN KEY (group_id) REFERENCES group_invitations(id),
+      FOREIGN KEY (created_by) REFERENCES users(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS game_record_players (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      game_record_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      role_name TEXT DEFAULT '',
+      is_dm INTEGER DEFAULT 0,
+      FOREIGN KEY (game_record_id) REFERENCES game_records(id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES users(id),
+      UNIQUE(game_record_id, user_id)
     );
   `);
 

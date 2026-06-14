@@ -100,6 +100,44 @@ export interface AdminStats {
   room_usage: { id: number; name: string; is_booked: boolean }[];
 }
 
+export interface GameRecordPlayer {
+  id: number;
+  game_record_id: number;
+  user_id: number;
+  role_name: string;
+  is_dm: number;
+  nickname: string;
+  username?: string;
+}
+
+export interface GameRecord {
+  id: number;
+  script_id: number | null;
+  room_id: number | null;
+  booking_id: number | null;
+  group_id: number | null;
+  actual_date: string;
+  actual_time_slot: string;
+  actual_duration: number | null;
+  dm_nickname: string;
+  notes: string;
+  created_by: number;
+  created_at: string;
+  script_title: string | null;
+  room_name: string | null;
+  script_difficulty?: 'easy' | 'medium' | 'hard' | null;
+  script_duration?: number | null;
+  script_description?: string;
+  creator_name?: string;
+  player_count?: number;
+  players: GameRecordPlayer[];
+}
+
+export interface GameHistoryStats {
+  total_games: number;
+  unique_scripts: number;
+}
+
 export const api = {
   login: (username: string, password: string) =>
     request<{ token: string; user: User }>('/auth/login', {
@@ -146,4 +184,30 @@ export const api = {
     request<{ group: GroupInvitation }>('/groups', { method: 'POST', body: JSON.stringify(data) }),
   joinGroup: (id: number) =>
     request<{ message: string }>(`/groups/${id}/join`, { method: 'POST' }),
+
+  createGameRecord: (data: {
+    script_id?: number | null;
+    room_id?: number | null;
+    booking_id?: number | null;
+    group_id?: number | null;
+    actual_date: string;
+    actual_time_slot: string;
+    actual_duration?: number | null;
+    dm_nickname?: string;
+    notes?: string;
+    players: { user_id: number; role_name?: string; is_dm?: boolean }[];
+  }) =>
+    request<{ record: GameRecord }>('/game-records', { method: 'POST', body: JSON.stringify(data) }),
+
+  getAdminGameRecords: (date?: string) =>
+    request<{ records: GameRecord[] }>(`/game-records/admin${date ? `?date=${date}` : ''}`),
+
+  getMyGameHistory: () =>
+    request<{ records: GameRecord[]; stats: GameHistoryStats }>('/game-records/my'),
+
+  getGameRecord: (id: number) =>
+    request<{ record: GameRecord }>(`/game-records/${id}`),
+
+  searchPlayers: (keyword?: string) =>
+    request<{ users: User[] }>(`/game-records/admin/users${keyword ? `?keyword=${encodeURIComponent(keyword)}` : ''}`),
 };
